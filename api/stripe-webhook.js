@@ -44,6 +44,66 @@ event = stripe.webhooks.constructEvent(
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object;
 
+const paymentType = session.metadata?.payment_type;
+
+const extensionRequestId = session.metadata?.extension_request_id;
+
+if (paymentType === "rental_extension") {
+
+if (!extensionRequestId) {
+  throw new Error("Missing rental extension request ID");
+}
+
+const { data: extension, error: extensionError } = await supabase
+  .from("rental_extension_requests")
+  .select("id, rental_id, status, paid_at, extension_amount")
+  .eq("id", extensionRequestId)
+  .single();
+
+if (extensionError || !extension) {
+  throw new Error("Rental extension request not found");
+}
+
+if (extension.status !== "approved") {
+  throw new Error("Rental extension is not approved");
+}
+
+if (extension.paid_at) {
+  throw new Error("Rental extension already paid");
+}
+
+if (
+  session.payment_status !== "paid" ||
+  session.currency?.toLowerCase() !== "usd" ||
+  session.amount_total !==
+    Math.round(Number(extension.extension_amount) * 100)
+) {
+  throw new Error("Rental extension payment verification failed");
+}
+
+const { data: updatedExtension, error: updateError } = await supabase
+  .from("rental_extension_requests")
+  .update({
+    paid_at: new Date().toISOString(),
+    stripe_session_id: session.id
+  })
+  .eq("id", extensionRequestId)
+  .eq("status", "approved")
+  .is("paid_at", null)
+  .select("id")
+  .single();
+
+if (updateError || !updatedExtension) {
+  throw new Error("Unable to record rental extension payment");
+}
+
+return res.status(200).json({ received: true });
+}
+if (paymentType && paymentType !== "rental_deposit") {
+  return res.status(200).json({ received: true });
+}
+
+      
       const bookingRequestId =
         session.metadata?.booking_request_id;
 
