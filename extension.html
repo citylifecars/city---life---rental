@@ -214,6 +214,106 @@
     supabaseUrl,
     supabaseAnonKey
   );
+  const extensionForm = document.getElementById("extensionForm");
+extensionForm.addEventListener("submit", async function(event) { 
+  event.preventDefault();
+  const rentalId = document.getElementById("rental").value.trim();
+  const days = Number(document.getElementById("days").value);
+  const notes = document.getElementById("notes").value.trim();
+  if (!rentalId || !Number.isInteger(days) || days < 1) {
+    alert("Please enter a rental agreement number and at least 1 additional day.");
+    return;
+    }
+  const customerName = document.getElementById("name").value.trim();
+  
+  const customerEmail = document.getElementById("email").value.trim();
+  const customerPhone = document.getElementById("phone").value.trim();
+  if (!customerName || !customerEmail || !customerPhone) {
+    alert("Please enter your name, email address, and phone number.");
+    return;
+    }
+  try {
+    const { data: rental, error: rentalError } = await supabaseClient
+    .from("rentals")
+    .select("*")
+    .eq("id", rentalId)
+    .maybeSingle();
+    if (rentalError || !rental) {
+      alert("Rental agreement not found. Please check your agreement number.");
+      return;
+      }
+    const currentDueDate = rental.due_at;
+    const newDueDate = new Date(currentDueDate);
+    newDueDate.setDate(newDueDate.getDate() + days);
+    if (Number.isNaN(newDueDate.getTime())) {
+      alert("Unable to calculate the new return date. Please contact City Life Cars.");
+      return;
+      }
+    const dailyRate = Number(rental.daily_rate);
+    if (!Number.isFinite(dailyRate) || dailyRate <= 0) {
+      alert("Unable to determine the rental daily rate. Please contact City Life Cars.");
+      return;
+      }
+      const extensionAmount = dailyRate * days;
+      const overdueAmount = Number(rental.overdue_rental_amount || 0);
+      const lateFee = Number(rental.late_fee_amount || 0);
+      const totalAmount = extensionAmount + overdueAmount;
+    const totalWithFees = totalAmount + lateFee;
+    const amountToCharge = Math.round(totalWithFees * 100) / 100;
+    if (!Number.isFinite(amountToCharge) || amountToCharge <= 0) {
+      alert("Unable to calculate the extension payment. Please contact City Life Cars.");
+      return;
+      
+      }
+    const amountInCents = Math.round(amountToCharge * 100);
+    const { data: extension, error: extensionError } = await supabaseClient
+    .from("rental_extension_requests")
+    .insert({
+      rental_id: rentalId,
+     customer_name: customerName,
+      customer_email: customerEmail,
+      customer_phone: customerPhone,
+      requested_days: days,
+      current_due_date: currentDueDate,
+      requested_due_date: newDueDate.toISOString(),
+      extension_amount: extensionAmount,
+      overdue_amount: overdueAmount,
+      late_fee: lateFee,
+      total_amount: amountToCharge,
+      notes: notes,
+      status: "pending",
+      payment_status: "unpaid",
+      })
+    .select("id").single();
+    if (extensionError) {
+      console.error("Extension request error:", extensionError);
+      alert("Unable to submit your extension request. Please contact City Life Cars.");
+      return;
+      }
+    if (!extension || !extension.id) {
+      alert("Unable to confirm your extension request. Please contact City Life Cars.");
+      return;
+      
+      }
+      
+
+alert("Your rental extension request has been submitted successfully. City Life Cars will review your request and provide payment instructions after approval.");
+extensionForm.reset();
+
+
+} catch (error) {
+  console.error("Extension processing error:", error);
+  alert("Something went wrong. Please contact City Life Cars.");
+}
+});
+</script>
+</body>
+</html>
+
+      
+      
+    
+      
   
 </script>
 
