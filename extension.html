@@ -274,15 +274,15 @@ extensionForm.addEventListener("submit", async function(event) {
       customer_email: customerEmail,
       customer_phone: customerPhone,
       requested_days: days,
-      current_due_date: currentDueDate,
-      requested_due_date: newDueDate.toISOString(),
+      original_due_at: currentDueDate,
+      requested_due_at: newDueDate.toISOString(),
       extension_amount: extensionAmount,
-      overdue_amount: overdueAmount,
-      late_fee: lateFee,
-      total_amount: amountToCharge,
+      overdue_rental_amount: overdueAmount,
+      late_fee_amount: lateFee,
+      daily_rate: dailyRate,
       notes: notes,
       status: "pending",
-      payment_status: "unpaid",
+      
       })
     .select("id").single();
     if (extensionError) {
