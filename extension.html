@@ -252,41 +252,6 @@ if (!accessToken) {
   return;
 }
 
-    const { data: rental, error: rentalError } = await supabaseClient
-    .from("rentals")
-  
-    .select("*")
-    .eq("id", rentalId)
-    .maybeSingle();
-    if (rentalError || !rental) {
-      alert("Rental agreement not found. Please check your agreement number.");
-      return;
-      }
-    const currentDueDate = rental.due_at;
-    const newDueDate = new Date(currentDueDate);
-    newDueDate.setDate(newDueDate.getDate() + days);
-    if (Number.isNaN(newDueDate.getTime())) {
-      alert("Unable to calculate the new return date. Please contact City Life Cars.");
-      return;
-      }
-    const dailyRate = Number(rental.daily_rate);
-    if (!Number.isFinite(dailyRate) || dailyRate <= 0) {
-      alert("Unable to determine the rental daily rate. Please contact City Life Cars.");
-      return;
-      }
-      const extensionAmount = dailyRate * days;
-      const overdueAmount = Number(rental.overdue_rental_amount || 0);
-      const lateFee = Number(rental.late_fee_amount || 0);
-      const totalAmount = extensionAmount + overdueAmount;
-    const totalWithFees = totalAmount + lateFee;
-    const amountToCharge = Math.round(totalWithFees * 100) / 100;
-    if (!Number.isFinite(amountToCharge) || amountToCharge <= 0) {
-      alert("Unable to calculate the extension payment. Please contact City Life Cars.");
-      return;
-      
-      }
-    const amountInCents = Math.round(amountToCharge * 100);
-   
 const response = await fetch("/api/create-extension-request", {
   method: "POST",
   headers: {
