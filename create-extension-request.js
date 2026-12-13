@@ -63,7 +63,7 @@ module.exports = async function handler(req, res) {
     const { data: rental, error: rentalError } =
       await supabase
         .from("rentals")
-        .select("id, customer_id, due_at, daily_rate")
+        .select("id, customer_id, due_at, daily_rate, security_deposit, late_fee_per_day, late_fee_total, total_amount, balance_due, status")
         .eq("id", rentalId)
         .maybeSingle();
 
