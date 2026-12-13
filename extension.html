@@ -244,6 +244,14 @@ extensionForm.addEventListener("submit", async function(event) {
     return;
     }
   try {
+    
+const accessToken = await getCustomerAccessToken();
+
+if (!accessToken) {
+  alert("Please sign in to request a rental extension.");
+  return;
+}
+
     const { data: rental, error: rentalError } = await supabaseClient
     .from("rentals")
     .select("*")
