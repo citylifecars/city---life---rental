@@ -120,7 +120,19 @@ module.exports = async function handler(req, res) {
     const extensionAmount =
       Math.round(rate * days * 100) / 100;
 
-    const { data: request, error: insertError } =
+    
+    
+const requiresFinancialReview =
+  Number(rental.balance_due || 0) > 0 ||
+  Number(rental.late_fee_total || 0) > 0 ||
+  dueDate.getTime() < Date.now();
+
+if (requiresFinancialReview) {
+  return res.status(409).json({
+    error: "This rental requires staff review before an extension can be processed."
+  });
+}
+const { data: request, error: insertError } =
       await supabase
         .from("rental_extension_requests")
         .insert({
