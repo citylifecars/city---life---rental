@@ -286,25 +286,30 @@ if (!accessToken) {
       
       }
     const amountInCents = Math.round(amountToCharge * 100);
-    const { data: extension, error: extensionError } = await supabaseClient
-    .from("rental_extension_requests")
-    .insert({
-      rental_id: rentalId,
-     customer_name: customerName,
-      customer_email: customerEmail,
-      customer_phone: customerPhone,
-      requested_days: days,
-      original_due_at: currentDueDate,
-      requested_due_at: newDueDate.toISOString(),
-      extension_amount: extensionAmount,
-      overdue_rental_amount: overdueAmount,
-      late_fee_amount: lateFee,
-      daily_rate: dailyRate,
-      notes: notes,
-      status: "pending",
-      
-      })
-    .select("id").single();
+   
+const response = await fetch("/api/create-extension-request", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${accessToken}`
+  },
+  body: JSON.stringify({
+    rentalId: rentalId,
+    days: days,
+    notes: notes
+  })
+});
+
+const result = await response.json();
+
+const extensionError = response.ok
+  ? null
+  : { message: result.error || "Request failed" };
+
+const extension = response.ok
+  ? { id: result.requestId }
+  : null;
+
     if (extensionError) {
       console.error("Extension request error:", extensionError);
       alert("Unable to submit your extension request. Please contact City Life Cars.");
