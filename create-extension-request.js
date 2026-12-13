@@ -132,6 +132,29 @@ if (requiresFinancialReview) {
     error: "This rental requires staff review before an extension can be processed."
   });
 }
+
+    
+    
+const { data: existingRequests, error: duplicateError } =
+  await supabase
+    .from("rental_extension_requests")
+    .select("id")
+    .eq("rental_id", rental.id)
+    .in("status", ["pending", "approved", "awaiting_payment", "paid"])
+    .limit(1);
+
+if (duplicateError) {
+  console.error("Extension duplicate check failed:", duplicateError.code);
+  return res.status(500).json({
+    error: "Unable to verify existing extension requests."
+  });
+}
+
+if (existingRequests && existingRequests.length > 0) {
+  return res.status(409).json({
+    error: "An extension request already exists for this rental."
+  });
+}
 const { data: request, error: insertError } =
       await supabase
         .from("rental_extension_requests")
