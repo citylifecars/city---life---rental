@@ -20,7 +20,31 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const { extensionRequestId } = req.body || {};
+    
+const token = (req.headers.authorization || "")
+  .replace(/^Bearer\s+/i, "");
+
+if (!token) {
+  return res.status(401).json({
+    error: "Customer sign-in required"
+  });
+}
+
+const authClient = createClient(
+  supabaseUrl,
+  serviceKey,
+  { auth: { persistSession: false } }
+);
+
+const { data: authData, error: authError } =
+  await authClient.auth.getUser(token);
+
+if (authError || !authData.user?.email) {
+  return res.status(401).json({
+    error: "Invalid customer session"
+  });
+}
+const { extensionRequestId } = req.body || {};
 
     if (
       typeof extensionRequestId !== "string" ||
@@ -51,6 +75,37 @@ module.exports = async function handler(req, res) {
       });
     }
 
+const { data: rental, error: rentalError } = await supabase
+  .from("rentals")
+  .select("customer_id")
+  .eq("id", extension.rental_id)
+  .maybeSingle();
+
+if (rentalError || !rental) {
+  return res.status(403).json({
+    error: "Unable to verify rental ownership"
+  });
+}
+
+const { data: customer, error: customerError } = await supabase
+  .from("customers")
+  .select("email")
+  .eq("id", rental.customer_id)
+  .maybeSingle();
+
+if (
+  customerError ||
+  !customer?.email ||
+  customer.email.trim().toLowerCase() !==
+    authData.user.email.trim().toLowerCase()
+) {
+  return res.status(403).json({
+    error: "This rental does not belong to the signed-in customer"
+  });
+}
+
+    
+    
     if (extension.status !== "approved") {
       return res.status(403).json({
         error: "Extension must be approved before payment"
