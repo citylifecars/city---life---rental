@@ -254,6 +254,7 @@ if (!accessToken) {
 
     const { data: rental, error: rentalError } = await supabaseClient
     .from("rentals")
+  
     .select("*")
     .eq("id", rentalId)
     .maybeSingle();
