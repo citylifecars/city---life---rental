@@ -214,6 +214,17 @@
     supabaseUrl,
     supabaseAnonKey
   );
+ 
+async function getCustomerAccessToken() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error || !data.session?.access_token) {
+    return null;
+  }
+
+  return data.session.access_token;
+}
+
   const extensionForm = document.getElementById("extensionForm");
 extensionForm.addEventListener("submit", async function(event) { 
   event.preventDefault();
