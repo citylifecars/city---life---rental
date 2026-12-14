@@ -267,6 +267,9 @@ table.innerHTML = `
         <th>New Return Date</th>
         <th>Extension Amount</th>
         <th>Status</th>
+        
+<th>Actions</th>
+
       </tr>
     </thead>
     <tbody>
@@ -277,6 +280,14 @@ table.innerHTML = `
           <td>${esc(dateOnly(r.requested_due_at))}</td>
           <td>${money(r.extension_amount)}</td>
           <td>${esc(r.status)}</td>
+          
+<td>
+  ${can("owner", "manager") && r.status === "pending"
+    ? `<button type="button" class="approve-extension" data-id="${esc(r.id)}" data-decision="approved">Approve</button>
+       <button type="button" class="decline-extension" data-id="${esc(r.id)}" data-decision="declined">Decline</button>`
+    : "—"}
+</td>
+
         </tr>
       `).join('')}
     </tbody>
@@ -284,6 +295,68 @@ table.innerHTML = `
 `;
 
 }
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest(
+    ".approve-extension, .decline-extension"
+  );
+
+  if (!button) return;
+
+  if (!can("owner", "manager")) {
+    alert("You are not authorized to approve extensions.");
+    return;
+  }
+
+  const requestId = button.dataset.id;
+  const decision = button.dataset.decision;
+
+  if (!["approved", "declined"].includes(decision)) return;
+
+  const confirmed = confirm(
+    `Are you sure you want to mark this extension as ${decision}?`
+  );
+
+  if (!confirmed) return;
+
+  button.disabled = true;
+
+  try {
+    const { data, error } = await supabase.auth.getSession();
+
+    if (error || !data.session?.access_token) {
+      alert("Please sign in again.");
+      return;
+    }
+
+    const response = await fetch("/api/update-extension-status", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${data.session.access_token}`
+      },
+      body: JSON.stringify({
+        requestId,
+        decision
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Update failed");
+    }
+
+    alert(`Extension request ${result.status} successfully.`);
+    window.location.reload();
+
+  } catch (error) {
+    console.error("Extension approval error:", error);
+    alert(error.message || "Unable to update extension.");
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function renderEmployees(){
   const tbody = $('#employeesTable');
