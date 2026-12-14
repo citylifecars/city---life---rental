@@ -73,6 +73,56 @@ module.exports = async function handler(req, res) {
       });
     }
 
+if (decision === "approved") {
+  const { data: request, error: requestError } =
+    await supabase
+      .from("rental_extension_requests")
+      .select("rental_id")
+      .eq("id", requestId)
+      .eq("status", "pending")
+      .maybeSingle();
+
+  if (requestError || !request) {
+    return res.status(409).json({
+      error: "Extension request not found or no longer pending"
+    });
+  }
+
+  const { data: rental, error: rentalError } =
+    await supabase
+      .from("rentals")
+      .select("balance_due, late_fee_total, due_at")
+      .eq("id", request.rental_id)
+      .maybeSingle();
+
+  if (rentalError || !rental) {
+    return res.status(409).json({
+      error: "Rental requires staff review"
+    });
+  }
+
+  const balance = Number(rental.balance_due);
+  const lateFees = Number(rental.late_fee_total);
+  const dueTime = Date.parse(rental.due_at);
+
+  if (
+    rental.balance_due == null ||
+    rental.late_fee_total == null ||
+    !Number.isFinite(balance) ||
+    !Number.isFinite(lateFees) ||
+    !Number.isFinite(dueTime) ||
+    balance < 0 ||
+    lateFees < 0 ||
+    balance > 0 ||
+    lateFees > 0 ||
+    dueTime < Date.now()
+  ) {
+    return res.status(409).json({
+      error: "Outstanding balance, late fees, or overdue rental. Financial review required before approval."
+    });
+  }
+}
+
     const changes = { status: decision };
 
     if (decision === "approved") {
