@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Login | City Life Cars</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      color: #202638;
+    }
+    header {
+      background: #17243a;
+      color: white;
+      padding: 32px 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 8px; }
+    header p { color: #e3b65a; margin: 0; }
+    main {
+      max-width: 450px;
+      margin: 55px auto;
+      padding: 0 20px;
+    }
+    .card {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 18px #00000012;
+    }
+    h2 { text-align: center; }
+    label {
+      display: block;
+      font-weight: bold;
+      margin: 18px 0 7px;
+    }
+    input {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #c9ced7;
+      border-radius: 7px;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 24px;
+      border: none;
+      border-radius: 7px;
+      background: #d6a74e;
+      color: #17243a;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; }
+    #message {
+      text-align: center;
+      margin-top: 15px;
+      line-height: 1.5;
+    }
+    footer {
+      text-align: center;
+      padding: 30px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>City Life Cars</h1>
+    <p>Secure Customer Login</p>
+  </header>
+
+  <main>
+    <div class="card">
+      <h2>Welcome Back</h2>
+      <p>Sign in to access your rental extension request.</p>
+
+      <form id="loginForm">
+        <label for="email">Email Address</label>
+        <input id="email" type="email"
+               autocomplete="email" required>
+
+        <label for="password">Password</label>
+        <input id="password" type="password"
+               autocomplete="current-password" required>
+
+        <button id="loginButton" type="submit">
+          Sign In
+        </button>
+      </form>
+
+      <p id="message" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <footer>&copy; 2026 City Life Cars</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Use the same public settings as extension.html.
+    // NEVER put a service role key in this file.
+    const SUPABASE_URL = "https://jspgtlzqvxrgirabtnrr.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_MHxJNIyXtCuWI0tMGVfMgQ_WJZzg_vc";
+
+    const message = document.getElementById("message");
+    const button = document.getElementById("loginButton");
+
+    let client = null;
+
+    if (
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_ANON_KEY.startsWith("REPLACE_") &&
+      window.supabase
+    ) {
+      client = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+      );
+    } else {
+      message.textContent =
+        "Customer login is not configured yet.";
+    }
+
+    document.getElementById("loginForm")
+      .addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        if (!client) {
+          message.textContent =
+            "Customer login is not configured yet.";
+          return;
+        }
+
+        const email =
+          document.getElementById("email").value.trim();
+        const password =
+          document.getElementById("password").value;
+
+        button.disabled = true;
+        message.textContent = "Signing in securely...";
+
+        try {
+          const { error } =
+            await client.auth.signInWithPassword({
+              email,
+              password
+            });
+
+          if (error) {
+            message.textContent =
+              "Unable to sign in. Check your credentials.";
+            return;
+          }
+
+          message.textContent = "Login successful.";
+          window.location.assign("/extension");
+        } catch (error) {
+          message.textContent =
+            "Login unavailable. Please try again.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+  </script>
+</body>
+</html>
