@@ -99,49 +99,115 @@ if (updateError || !updatedExtension) {
 
 return res.status(200).json({ received: true });
 }
-if (paymentType && paymentType !== "rental_deposit") {
-  return res.status(200).json({ received: true });
+
+if (paymentType !== 'rental_deposit') {
+    if (!paymentType && session.metadata?.booking_request_id) {
+        throw new Error('Deposit payment type missing');
+    }
+
+    return res.status(200).json({ received: true });
 }
 
-      
-      const bookingRequestId =
-        session.metadata?.booking_request_id;
+const environment = process.env.VERCEL_ENV;
+const isLive = environment === 'production';
 
-      if (!bookingRequestId) {
-        console.error('No booking_request_id found in Stripe metadata');
-        return res.status(400).json({
-          error: 'Missing booking request ID'
-        });
-      }
+if (
+    (environment !== 'production' && environment !== 'preview') ||
+    event.livemode !== isLive ||
+    session.livemode !== isLive
+) {
+    throw new Error('Stripe payment environment mismatch');
+}
 
-      const amountPaid =
-        session.amount_total != null
-          ? session.amount_total / 100
-          : null;
+const verifiedSession = await stripe.checkout.sessions.retrieve(
+    session.id,
+    {
+        expand: ['payment_intent']
+    }
+);
 
-      const { error } = await supabase
+const paymentIntent = verifiedSession.payment_intent;
+
+const bookingRequestId =
+    verifiedSession.metadata?.booking_request_id;
+
+if (
+    !bookingRequestId ||
+    verifiedSession.metadata?.payment_type !== 'rental_deposit' ||
+    verifiedSession.livemode !== isLive ||
+    verifiedSession.mode !== 'payment' ||
+    verifiedSession.status !== 'complete' ||
+    verifiedSession.payment_status !== 'paid' ||
+    verifiedSession.currency !== 'usd' ||
+    verifiedSession.amount_total !== 20000 ||
+    !paymentIntent ||
+    typeof paymentIntent !== 'object' ||
+    paymentIntent.status !== 'succeeded' ||
+    paymentIntent.amount_received !== 20000 ||
+    paymentIntent.currency !== 'usd' ||
+    paymentIntent.livemode !== isLive
+) {
+    throw new Error('Rental deposit payment verification failed');
+}
+
+const { data: booking, error: bookingError } =
+    await supabase
         .from('booking_requests')
-        .update({
-          deposit_paid: true,
-          deposit_paid_at: new Date().toISOString(),
-          deposit_amount_paid: amountPaid,
-          stripe_session_id: session.id,
-          stripe_payment_intent_id: session.payment_intent
-            ? String(session.payment_intent)
-            : null
-        })
-        .eq('id', bookingRequestId);
+        .select('id, status, deposit_paid, stripe_session_id, stripe_payment_intent_id')
+        .eq('id', bookingRequestId)
+        .maybeSingle();
 
-      if (error) {
-        console.error('Supabase update error:', error);
-        return res.status(500).json({
-          error: 'Unable to update booking'
+if (bookingError || !booking) {
+    throw new Error('Booking request not found');
+}
+
+if (booking.stripe_session_id !== verifiedSession.id) {
+    throw new Error('Stripe session does not match booking');
+}
+
+if (booking.deposit_paid === true) {
+    if (booking.stripe_payment_intent_id === paymentIntent.id) {
+        return res.status(200).json({
+            received: true,
+            already_processed: true
         });
-      }
+    }
 
-      console.log(
-        `Deposit payment recorded for booking ${bookingRequestId}`
-      );
+    throw new Error('Booking already has a different payment');
+}
+
+if (booking.status !== 'approved') {
+    throw new Error('Booking is not approved');
+}
+
+let updateBooking = supabase
+    .from('booking_requests')
+    .update({
+        deposit_paid: true,
+        deposit_paid_at: new Date(event.created * 1000).toISOString(),
+        deposit_amount_paid: 200,
+        stripe_session_id: verifiedSession.id,
+        stripe_payment_intent_id: paymentIntent.id
+    })
+    .eq('id', bookingRequestId)
+    .eq('status', 'approved')
+    .eq('stripe_session_id', verifiedSession.id);
+
+updateBooking = booking.deposit_paid === null
+    ? updateBooking.is('deposit_paid', null)
+    : updateBooking.eq('deposit_paid', false);
+
+const { data: updatedBooking, error: updateError } =
+    await updateBooking.select('id').maybeSingle();
+
+if (updateError || !updatedBooking) {
+    throw new Error('Unable to record verified rental deposit');
+}
+
+console.log(
+    `Verified $200 deposit recorded for booking ${bookingRequestId}`
+);
+
     }
 
     return res.status(200).json({ received: true });
