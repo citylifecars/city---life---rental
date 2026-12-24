@@ -3,6 +3,14 @@ const Stripe = require("stripe");
 const { createClient } = require("@supabase/supabase-js");
 
 module.exports = async function handler(req, res) {
+  
+  // Temporarily disable online extension payments.
+  if (process.env.STRIPE_EXTENSIONS_ENABLED !== "true") {
+    return res.status(503).json({
+      error: "Online extension payments are temporarily unavailable."
+    });
+  }
+
   if (req.method !== "POST") {
     return res.status(405).json({
       error: "Method not allowed"
