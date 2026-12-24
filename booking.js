@@ -82,6 +82,7 @@ async function submitBooking(e){
       p_email: String(form.get('email')||'').trim(),
       p_phone: String(form.get('phone')||'').trim(),
       p_pickup_date: form.get('pickup_date'),
+      p_pickup_time: form.get('pickup_time'),
       p_return_date: form.get('return_date'),
       p_license_state: String(form.get('license_state')||'').trim().toUpperCase(),
       p_preferred_contact: form.get('preferred_contact'),
