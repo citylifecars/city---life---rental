@@ -22,7 +22,15 @@ module.exports = async function handler(req, res) {
         const environment = process.env.VERCEL_ENV;
         const stripeKey = process.env.STRIPE_SECRET_KEY || '';
         const isLive = environment === 'production';
-
+console.log('Stripe configuration diagnostic', {
+  environmentPresent: Boolean(environment),
+  isProduction: environment === 'production',
+  isPreview: environment === 'preview',
+  keyPresent: Boolean(stripeKey),
+  hasLivePrefix: stripeKey.startsWith('sk_live_'),
+  hasTestPrefix: stripeKey.startsWith('sk_test_'),
+  hasExtraWhitespace: stripeKey !== stripeKey.trim()
+});
         if (
             (environment !== 'production' && environment !== 'preview') ||
             !stripeKey.startsWith(isLive ? 'sk_live_' : 'sk_test_')
