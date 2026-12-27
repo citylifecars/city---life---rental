@@ -369,11 +369,19 @@ window.reviewBooking=async(id,status)=>{
       return;
     }
 
-    const response = await fetch('/api/create-checkout-session',{
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json'
-      },
+  const { data: paymentAuth, error: paymentAuthError } =
+    await supabase.auth.getSession();
+
+if (paymentAuthError || !paymentAuth?.session?.access_token) {
+    throw new Error('Please sign in again before processing payments.');
+}
+
+const response = await fetch('/api/create-checkout-session',{
+    method:'POST',
+    headers:{
+        'Content-Type':'application/json',
+        'Authorization':'Bearer ' + paymentAuth.session.access_token
+    },
       body:JSON.stringify({
         bookingRequestId: booking.id,
         customerName: `${booking.first_name || ''} ${booking.last_name || ''}`.trim(),
