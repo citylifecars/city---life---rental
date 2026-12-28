@@ -22,23 +22,19 @@ module.exports = async function handler(req, res) {
         const environment = process.env.VERCEL_ENV;
         const stripeKey = process.env.STRIPE_SECRET_KEY || '';
         const isLive = environment === 'production';
-console.log('Stripe configuration diagnostic', {
-  environmentPresent: Boolean(environment),
-  isProduction: environment === 'production',
-  isPreview: environment === 'preview',
-  keyPresent: Boolean(stripeKey),
-  hasLivePrefix: stripeKey.startsWith('sk_live_'),
-  hasTestPrefix: stripeKey.startsWith('sk_test_'),
-  hasExtraWhitespace: stripeKey !== stripeKey.trim()
-});
-        if (
-            (environment !== 'production' && environment !== 'preview') ||
-            !stripeKey.startsWith(isLive ? 'sk_live_' : 'sk_test_')
-        ) {
-            return res.status(503).json({
-                error: 'Stripe environment configuration is invalid'
-            });
-        }
+    const validKey = isLive
+      ? /^(sk|rk)_live_/.test(stripeKey)
+      : /^(sk|rk)_test_/.test(stripeKey);
+
+    if (
+      (environment !== 'production' && environment !== 'preview') ||
+      !validKey ||
+      stripeKey !== stripeKey.trim()
+    ) {
+      return res.status(503).json({
+        error: 'Stripe environment configuration is invalid'
+      });
+    }
 
         const authHeader = req.headers.authorization || '';
 
