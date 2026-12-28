@@ -28,20 +28,23 @@ module.exports = async function handler(req, res) {
     const isLive = environment === 'production';
     const stripeKey = process.env.STRIPE_SECRET_KEY || '';
 
-    if (
-        (environment !== 'production' &&
-         environment !== 'preview') ||
-        !stripeKey.startsWith(
-            isLive ? 'sk_live_' : 'sk_test_'
-        ) ||
-        !process.env.STRIPE_WEBHOOK_SECRET ||
-        !process.env.SUPABASE_URL ||
-        !process.env.SUPABASE_SERVICE_ROLE_KEY
-    ) {
-        return res.status(503).json({
-            error: 'Webhook configuration invalid'
-        });
-    }
+    const validKey = isLive
+    ? /^(sk|rk)_live_/.test(stripeKey)
+    : /^(sk|rk)_test_/.test(stripeKey);
+
+  if (
+    (environment !== 'production' &&
+      environment !== 'preview') ||
+    !validKey ||
+    stripeKey !== stripeKey.trim() ||
+    !process.env.STRIPE_WEBHOOK_SECRET ||
+    !process.env.SUPABASE_URL ||
+    !process.env.SUPABASE_SERVICE_ROLE_KEY
+  ) {
+    return res.status(503).json({
+      error: 'Webhook configuration invalid'
+    });
+  }
 
     const stripe = new Stripe(stripeKey);
 
